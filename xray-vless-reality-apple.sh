@@ -1,6 +1,6 @@
 #!/bin/sh
 
-# Configure an existing Xray binary as a VLESS REALITY listener.
+# Install Xray if needed, then configure it as a VLESS REALITY listener.
 # Credentials are generated on the server and are never committed to Git.
 
 set -eu
@@ -10,6 +10,7 @@ CONFIG="/etc/xray/config.json"
 TARGET="${TARGET:-www.apple.com:443}"
 SNI="${SNI:-www.apple.com}"
 CLIENT_LABEL="${CLIENT_LABEL:-Alpine-JP-REALITY}"
+TMP_DIR=""
 
 log() {
 	printf '%s\n' "[xray-reality] $*"
@@ -19,6 +20,14 @@ die() {
 	printf '%s\n' "[xray-reality] ERROR: $*" >&2
 	exit 1
 }
+
+cleanup() {
+	if [ -n "$TMP_DIR" ] && [ -d "$TMP_DIR" ]; then
+		rm -rf "$TMP_DIR"
+	fi
+}
+
+trap cleanup EXIT
 
 ensure_command() {
 	command_name=$1
@@ -43,6 +52,45 @@ port_443_in_use() {
 	return 2
 }
 
+install_xray_if_missing() {
+	[ -x "$XRAY" ] && return 0
+
+	case "$(uname -m)" in
+		x86_64|amd64) machine='64' ;;
+		aarch64|arm64) machine='arm64-v8a' ;;
+		armv7|armv7l) machine='arm32-v7a' ;;
+		armv6l) machine='arm32-v6' ;;
+		armv5tel) machine='arm32-v5' ;;
+		*) die "unsupported CPU architecture: $(uname -m)" ;;
+	esac
+
+	log 'Xray is missing; downloading the latest official Xray release'
+	latest_tag=$(curl -4fsSL --max-time 20 \
+		https://api.github.com/repos/XTLS/Xray-core/releases/latest |
+		sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+	[ -n "$latest_tag" ] || die 'could not determine the latest Xray release'
+
+	archive="Xray-linux-$machine.zip"
+	base_url="https://github.com/XTLS/Xray-core/releases/download/$latest_tag/$archive"
+	TMP_DIR=$(mktemp -d /tmp/xray-install.XXXXXX)
+	curl -4fL --retry 3 --max-time 120 "$base_url" -o "$TMP_DIR/$archive" \
+		|| die 'failed to download the Xray archive'
+	curl -4fsSL --max-time 30 "$base_url.dgst" -o "$TMP_DIR/$archive.dgst" \
+		|| die 'failed to download the Xray checksum'
+
+	expected_sum=$(awk -F '= ' '/256=/{print $2; exit}' "$TMP_DIR/$archive.dgst" | tr -d '[:space:]')
+	actual_sum=$(sha256sum "$TMP_DIR/$archive" | awk '{print $1}')
+	[ -n "$expected_sum" ] || die 'Xray checksum file has no SHA-256 entry'
+	[ "$expected_sum" = "$actual_sum" ] || die 'Xray archive SHA-256 verification failed'
+
+	unzip -q "$TMP_DIR/$archive" -d "$TMP_DIR/extracted" \
+		|| die 'failed to extract the Xray archive'
+	[ -f "$TMP_DIR/extracted/xray" ] || die 'Xray binary was not present in the archive'
+	mkdir -p "$(dirname "$XRAY")"
+	install -m 0755 "$TMP_DIR/extracted/xray" "$XRAY"
+	log "Installed Xray release $latest_tag"
+}
+
 show_port_443() {
 	if command -v ss >/dev/null 2>&1; then
 		ss -lntp 2>/dev/null | grep ':443' || true
@@ -53,13 +101,16 @@ show_port_443() {
 
 [ "$(id -u)" -eq 0 ] || die 'run this script as root'
 [ -f /etc/alpine-release ] || die 'this script requires Alpine Linux'
-[ -x "$XRAY" ] || die "Xray is not installed at $XRAY; install Xray first"
 
 ensure_command openssl openssl
 ensure_command setcap libcap-utils
 ensure_command getcap libcap-utils
 ensure_command ss iproute2
 ensure_command curl curl
+ensure_command unzip unzip
+ensure_command sha256sum busybox
+install_xray_if_missing
+[ -x "$XRAY" ] || die "Xray is not installed at $XRAY"
 
 echo '[1/8] Pre-check'
 if [ -f /etc/init.d/xray ] && rc-service xray status >/dev/null 2>&1; then

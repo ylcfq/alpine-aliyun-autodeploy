@@ -55,7 +55,7 @@ wget -qO alpine-bbr-fq-enable.sh https://raw.githubusercontent.com/ylcfq/alpine-
 
 This installs `iproute2` if `tc` is missing, loads `tcp_bbr`, writes `/etc/sysctl.d/99-bbr-fq.conf`, persists the module in `/etc/modules`, and applies `fq` to current non-loopback interfaces. It does not reboot automatically. Keep the VNC/console session available while applying the qdisc, then run the read-only check again.
 
-For the VLESS REALITY configuration used by the previous node, Xray must already be installed at `/usr/local/bin/xray`. The configuration script generates fresh credentials on the server, detects the current public IPv4 address, backs up any existing stopped configuration, and creates an OpenRC service. Run it once on a new server:
+For the VLESS REALITY configuration used by the previous node, the script checks for Xray at `/usr/local/bin/xray` and installs the latest official Xray release with a SHA-256 verification when it is missing. It then generates fresh credentials on the server, detects the current public IPv4 address, backs up any existing stopped configuration, and creates an OpenRC service. Run it once on a new server:
 
 ```sh
 wget -qO xray-vless-reality-apple.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/xray-vless-reality-apple.sh && chmod 700 xray-vless-reality-apple.sh && ./xray-vless-reality-apple.sh

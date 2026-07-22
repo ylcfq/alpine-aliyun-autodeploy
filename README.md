@@ -18,7 +18,7 @@ The script automatically:
 Run from the Alpine rescue shell:
 
 ```sh
-wget -qO alpine-aliyun-autodeploy.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-aliyun-autodeploy.sh && chmod 700 alpine-aliyun-autodeploy.sh && ./alpine-aliyun-autodeploy.sh
+setup-interfaces -ar && printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf && wget -qO alpine-aliyun-autodeploy.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-aliyun-autodeploy.sh && chmod 700 alpine-aliyun-autodeploy.sh && ./alpine-aliyun-autodeploy.sh
 ```
 
 The rescue session disconnects during the mandatory reboot. After reconnecting as root, read the generated password with:

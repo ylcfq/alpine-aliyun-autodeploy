@@ -46,3 +46,11 @@ wget -qO alpine-bbr-fq-check.sh https://raw.githubusercontent.com/ylcfq/alpine-a
 ```
 
 This check is also read-only. It reports kernel BBR support, the matching `tcp_bbr` module file, the active congestion control, the default and active qdisc, and whether persistent BBR/FQ sysctl settings exist.
+
+After confirming that the BBR module exists, enable BBR/FQ with:
+
+```sh
+wget -qO alpine-bbr-fq-enable.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-bbr-fq-enable.sh && chmod 700 alpine-bbr-fq-enable.sh && ./alpine-bbr-fq-enable.sh
+```
+
+This installs `iproute2` if `tc` is missing, loads `tcp_bbr`, writes `/etc/sysctl.d/99-bbr-fq.conf`, persists the module in `/etc/modules`, and applies `fq` to current non-loopback interfaces. It does not reboot automatically. Keep the VNC/console session available while applying the qdisc, then run the read-only check again.

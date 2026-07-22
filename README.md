@@ -38,3 +38,11 @@ wget -qO alpine-aliyun-verify.sh https://raw.githubusercontent.com/ylcfq/alpine-
 ```
 
 The verifier checks the installed disk, Alpine release, reboot/post-boot state, DNS and DHCP persistence, Aliyun repositories, installed packages, SSH/root login, port 22, routing, DNS resolution, NTP, and root filesystem usage. It is read-only. The final `Failed: 0` result means all required checks passed; warnings are informational.
+
+Before changing TCP tuning, check BBR/FQ support and the current state with:
+
+```sh
+wget -qO alpine-bbr-fq-check.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-bbr-fq-check.sh && chmod 700 alpine-bbr-fq-check.sh && ./alpine-bbr-fq-check.sh
+```
+
+This check is also read-only. It reports kernel BBR support, the active congestion control, the default and active qdisc, and whether persistent BBR/FQ sysctl settings exist.

@@ -8,7 +8,7 @@ The script automatically:
 
 - finds the current Aliyun Alpine mirror URL;
 - installs Alpine in `sys` mode to `/dev/vda`;
-- generates and applies a random 48-character root password;
+- generates and applies a random 12-character root password containing unambiguous uppercase letters, lowercase letters, and digits;
 - reboots before any configuration of the installed system;
 - verifies the new boot and root disk after reboot;
 - persists DNS `1.1.1.1` and `8.8.8.8` with a blank domain;

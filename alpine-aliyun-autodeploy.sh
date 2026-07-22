@@ -102,10 +102,36 @@ ensure_live_network() {
 
 generate_root_password() {
 	command -v od >/dev/null 2>&1 || die "od is required to generate a random root password."
-	root_password=$(od -An -N24 -tx1 /dev/urandom | tr -d '[:space:]')
-	[ "${#root_password}" -eq 48 ] || die "Random root password generation returned an unexpected length."
+	command -v awk >/dev/null 2>&1 || die "awk is required to generate a random root password."
+	alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+	password_valid=0
+	attempt=1
+	while [ "$attempt" -le 10 ]; do
+		root_password=$(od -An -N32 -tu1 /dev/urandom | awk -v alphabet="$alphabet" '
+			{
+				for (i = 1; i <= NF && length(password) < 12; i++) {
+					if ($i < 228)
+						password = password substr(alphabet, ($i % 57) + 1, 1)
+				}
+			}
+			END { print password }
+		')
+
+		has_upper=0
+		has_lower=0
+		has_digit=0
+		case "$root_password" in *[A-Z]*) has_upper=1 ;; esac
+		case "$root_password" in *[a-z]*) has_lower=1 ;; esac
+		case "$root_password" in *[0-9]*) has_digit=1 ;; esac
+		if [ "${#root_password}" -eq 12 ] && [ "$has_upper$has_lower$has_digit" = "111" ]; then
+			password_valid=1
+			break
+		fi
+		attempt=$((attempt + 1))
+	done
+	[ "$password_valid" -eq 1 ] || die "Random root password generation failed validation."
 	printf 'root:%s\n' "$root_password" | chpasswd
-	log "A random 48-character root password was generated automatically."
+	log "A random 12-character root password with uppercase, lowercase, and digits was generated automatically."
 }
 
 discover_aliyun_mirror() {
@@ -211,7 +237,7 @@ log "Reboot boundary verified. Running from $root_device with boot ID $current_b
 
 [ -f "$PASSWORD_FILE" ] || die "Generated root password was not staged on the installed system."
 generated_root_password=$(cat "$PASSWORD_FILE")
-[ "${#generated_root_password}" -ge 32 ] || die "Staged root password is invalid."
+[ "${#generated_root_password}" -eq 12 ] || die "Staged root password is invalid."
 
 # Equivalent to setup-dns with a blank DNS domain name.
 mkdir -p /etc/udhcpc

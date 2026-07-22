@@ -27,7 +27,7 @@ die() {
 }
 
 cleanup() {
-	stty echo 2>/dev/null || true
+	stty echo < /dev/tty 2>/dev/null || stty echo 2>/dev/null || true
 	if [ "$TARGET_MOUNTED" -eq 1 ] && [ -n "$TARGET_ROOT" ]; then
 		umount "$TARGET_ROOT" 2>/dev/null || true
 	fi
@@ -100,38 +100,35 @@ ensure_live_network() {
 	log "Live ISO network is online on $network_interface."
 }
 
-generate_root_password() {
-	command -v od >/dev/null 2>&1 || die "od is required to generate a random root password."
-	command -v awk >/dev/null 2>&1 || die "awk is required to generate a random root password."
-	alphabet='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
-	password_valid=0
-	attempt=1
-	while [ "$attempt" -le 10 ]; do
-		root_password=$(od -An -N32 -tu1 /dev/urandom | awk -v alphabet="$alphabet" '
-			{
-				for (i = 1; i <= NF && length(password) < 12; i++) {
-					if ($i < 228)
-						password = password substr(alphabet, ($i % 57) + 1, 1)
-				}
-			}
-			END { print password }
-		')
+read_root_password() {
+	[ -r /dev/tty ] || die "An interactive terminal is required to enter the root password."
 
-		has_upper=0
-		has_lower=0
-		has_digit=0
-		case "$root_password" in *[A-Z]*) has_upper=1 ;; esac
-		case "$root_password" in *[a-z]*) has_lower=1 ;; esac
-		case "$root_password" in *[0-9]*) has_digit=1 ;; esac
-		if [ "${#root_password}" -eq 12 ] && [ "$has_upper$has_lower$has_digit" = "111" ]; then
-			password_valid=1
-			break
-		fi
-		attempt=$((attempt + 1))
-	done
-	[ "$password_valid" -eq 1 ] || die "Random root password generation failed validation."
-	printf 'root:%s\n' "$root_password" | chpasswd
-	log "A random 12-character root password with uppercase, lowercase, and digits was generated automatically."
+	printf '%s' 'Enter the new root password: ' > /dev/tty
+	stty -echo < /dev/tty || die "Cannot disable password echo on the terminal."
+	IFS= read -r root_password < /dev/tty || {
+		stty echo < /dev/tty 2>/dev/null || true
+		printf '\n' > /dev/tty
+		die "Could not read the root password."
+	}
+	stty echo < /dev/tty || true
+	printf '\n' > /dev/tty
+
+	printf '%s' 'Confirm the new root password: ' > /dev/tty
+	stty -echo < /dev/tty || die "Cannot disable password echo on the terminal."
+	IFS= read -r root_password_confirm < /dev/tty || {
+		stty echo < /dev/tty 2>/dev/null || true
+		printf '\n' > /dev/tty
+		die "Could not read the root password confirmation."
+	}
+	stty echo < /dev/tty || true
+	printf '\n' > /dev/tty
+
+	[ -n "$root_password" ] || die "The root password cannot be empty."
+	[ "$root_password" = "$root_password_confirm" ] || die "The two root passwords do not match."
+	[ "${#root_password}" -ge 12 ] || die "Use a root password of at least 12 characters."
+	printf 'root:%s\n' "$root_password" | chpasswd || die "Failed to apply the root password."
+	unset root_password_confirm
+	log "The root password was entered manually and will not be printed or stored by this script."
 }
 
 discover_aliyun_mirror() {
@@ -195,7 +192,6 @@ STATE_DIR="/var/lib/aliyun-alpine-deploy"
 LIVE_BOOT_ID_FILE="$STATE_DIR/live-boot-id"
 COMPLETE_FILE="$STATE_DIR/complete"
 STATUS_FILE="$STATE_DIR/status"
-PASSWORD_FILE="$STATE_DIR/root-password"
 POSTBOOT_COMPLETE=0
 
 log() {
@@ -234,10 +230,6 @@ branch="v$release"
 [ "$branch" = "$EXPECTED_BRANCH" ] || die "Expected Alpine $EXPECTED_BRANCH, found $branch."
 
 log "Reboot boundary verified. Running from $root_device with boot ID $current_boot_id."
-
-[ -f "$PASSWORD_FILE" ] || die "Generated root password was not staged on the installed system."
-generated_root_password=$(cat "$PASSWORD_FILE")
-[ "${#generated_root_password}" -eq 12 ] || die "Staged root password is invalid."
 
 # Equivalent to setup-dns with a blank DNS domain name.
 mkdir -p /etc/udhcpc
@@ -295,15 +287,12 @@ log "OpenSSH is running with root password login enabled, matching the tutorial.
 	printf 'dns=%s\n' '1.1.1.1 8.8.8.8'
 	printf 'mirror=%s\n' 'http://mirrors.aliyun.com/alpine/'
 } > "$COMPLETE_FILE"
-chmod 600 "$COMPLETE_FILE" "$PASSWORD_FILE"
+chmod 600 "$COMPLETE_FILE"
 printf '%s\n' "complete" > "$STATUS_FILE"
 POSTBOOT_COMPLETE=1
 
 rm -f /etc/local.d/aliyun-alpine-postboot.start
 log "Deployment complete. One-time post-boot service disabled."
-log "Generated root password: $generated_root_password"
-log "Password file: $PASSWORD_FILE (mode 600)"
-printf '\nROOT PASSWORD: %s\n\n' "$generated_root_password" > /dev/console 2>/dev/null || true
 POSTBOOT
 
 	chmod 700 "$TARGET_ROOT/usr/local/sbin/aliyun-alpine-postboot"
@@ -370,7 +359,7 @@ install_from_live_iso() {
 	network_interface=$(find_network_interface)
 	ensure_live_network "$network_interface"
 	discover_aliyun_mirror
-	generate_root_password
+	read_root_password
 	log "Using DHCP interface: $network_interface"
 
 	ANSWER_FILE=$(mktemp /tmp/aliyun-alpine-answer.XXXXXX)
@@ -422,9 +411,6 @@ EOF
 	set_sshd_option "$TARGET_ROOT/etc/ssh/sshd_config" PermitRootLogin yes
 	set_sshd_option "$TARGET_ROOT/etc/ssh/sshd_config" PasswordAuthentication yes
 	write_postboot_script
-	printf '%s\n' "$root_password" > "$TARGET_ROOT$STATE_DIR/root-password"
-	chmod 600 "$TARGET_ROOT$STATE_DIR/root-password"
-
 	printf '%s\n' "installed_release=$installed_release" > "$TARGET_ROOT$STATE_DIR/install-info"
 	printf '%s\n' "target_disk=$TARGET_DISK" >> "$TARGET_ROOT$STATE_DIR/install-info"
 	printf '%s\n' "mirror=$ALIYUN_MIRROR" >> "$TARGET_ROOT$STATE_DIR/install-info"
@@ -435,7 +421,7 @@ EOF
 	TARGET_ROOT=""
 
 	log "Disk installation and post-boot staging completed successfully."
-	log "Generated root password (save it before the reboot): $root_password"
+	log "The manually entered root password will not be printed. Keep it safe before the reboot."
 	log "A reboot is mandatory. The post-boot stage will refuse to run without it."
 	log "Rebooting now..."
 	sleep 3

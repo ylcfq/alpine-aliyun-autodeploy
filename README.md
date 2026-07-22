@@ -1,6 +1,6 @@
 # Alpine Aliyun Autodeploy
 
-Fully unattended Alpine 3.23 installation for an Aliyun ECS rescue environment.
+Automated Alpine 3.23 installation for an Aliyun ECS rescue environment. The only required input is the root password, entered twice with hidden input.
 
 WARNING: This script permanently erases `/dev/vda` without an interactive confirmation. Run it only from the Alpine 3.23 virt ISO rescue system when `/dev/vda` is the intended system disk.
 
@@ -8,7 +8,7 @@ The script automatically:
 
 - finds the current Aliyun Alpine mirror URL;
 - installs Alpine in `sys` mode to `/dev/vda`;
-- generates and applies a random 12-character root password containing unambiguous uppercase letters, lowercase letters, and digits;
+- prompts for the root password twice with hidden input, then applies it without printing or storing it in plaintext;
 - reboots before any configuration of the installed system;
 - verifies the new boot and root disk after reboot;
 - persists DNS `1.1.1.1` and `8.8.8.8` with a blank domain;
@@ -21,11 +21,7 @@ Run from the Alpine rescue shell:
 setup-interfaces -ar && wget -qO alpine-aliyun-autodeploy.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-aliyun-autodeploy.sh && chmod 700 alpine-aliyun-autodeploy.sh && ./alpine-aliyun-autodeploy.sh
 ```
 
-The rescue session disconnects during the mandatory reboot. The full password is printed on its own `ROOT PASSWORD:` console line after reboot and is also stored in a root-only file. After logging in, read it with:
-
-```sh
-cat /var/lib/aliyun-alpine-deploy/root-password
-```
+Before `/dev/vda` is erased, the script asks you to enter and confirm the root password. The input is hidden, and the password is never printed or saved by the script, so keep it in a password manager. The rescue session disconnects during the mandatory reboot.
 
 Completion checks:
 

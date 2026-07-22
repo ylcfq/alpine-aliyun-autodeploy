@@ -277,7 +277,7 @@ rm -f /etc/local.d/aliyun-alpine-postboot.start
 log "Deployment complete. One-time post-boot service disabled."
 log "Generated root password: $generated_root_password"
 log "Password file: $PASSWORD_FILE (mode 600)"
-printf '%s\n' "[aliyun-alpine-postboot] Generated root password: $generated_root_password" > /dev/console 2>/dev/null || true
+printf '\nROOT PASSWORD: %s\n\n' "$generated_root_password" > /dev/console 2>/dev/null || true
 POSTBOOT
 
 	chmod 700 "$TARGET_ROOT/usr/local/sbin/aliyun-alpine-postboot"

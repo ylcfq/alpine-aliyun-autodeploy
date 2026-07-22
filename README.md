@@ -21,7 +21,7 @@ Run from the Alpine rescue shell:
 setup-interfaces -ar && wget -qO alpine-aliyun-autodeploy.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-aliyun-autodeploy.sh && chmod 700 alpine-aliyun-autodeploy.sh && ./alpine-aliyun-autodeploy.sh
 ```
 
-The rescue session disconnects during the mandatory reboot. After reconnecting as root, read the generated password with:
+The rescue session disconnects during the mandatory reboot. The full password is printed on its own `ROOT PASSWORD:` console line after reboot and is also stored in a root-only file. After logging in, read it with:
 
 ```sh
 cat /var/lib/aliyun-alpine-deploy/root-password

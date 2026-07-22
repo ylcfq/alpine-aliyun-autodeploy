@@ -45,4 +45,4 @@ Before changing TCP tuning, check BBR/FQ support and the current state with:
 wget -qO alpine-bbr-fq-check.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-bbr-fq-check.sh && chmod 700 alpine-bbr-fq-check.sh && ./alpine-bbr-fq-check.sh
 ```
 
-This check is also read-only. It reports kernel BBR support, the active congestion control, the default and active qdisc, and whether persistent BBR/FQ sysctl settings exist.
+This check is also read-only. It reports kernel BBR support, the matching `tcp_bbr` module file, the active congestion control, the default and active qdisc, and whether persistent BBR/FQ sysctl settings exist.

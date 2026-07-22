@@ -52,12 +52,32 @@ printf '%s\n' 'Alpine BBR/FQ check (read-only)'
 printf '%s\n' '================================'
 
 [ "$(id -u)" -eq 0 ] && pass 'running as root' || warn 'not running as root; read-only checks may be incomplete'
-info "kernel: $(uname -r 2>/dev/null || printf '%s' unknown)"
+kernel_release=$(uname -r 2>/dev/null || printf '%s' unknown)
+info "kernel: $kernel_release"
+
+bbr_module_path=''
+if command -v find >/dev/null 2>&1; then
+	bbr_module_path=$(find "/lib/modules/$kernel_release" -type f \( \
+		-name 'tcp_bbr.ko' -o \
+		-name 'tcp_bbr.ko.gz' -o \
+		-name 'tcp_bbr.ko.xz' -o \
+		-name 'tcp_bbr.ko.zst' \
+	\) -print 2>/dev/null | head -n 1)
+	if [ -n "$bbr_module_path" ]; then
+		pass "BBR kernel module file exists: $bbr_module_path"
+	else
+		info "no tcp_bbr module file was found for kernel $kernel_release"
+	fi
+else
+	warn 'find is not installed; BBR module file could not be inspected'
+fi
 
 available_cc=$(read_value /proc/sys/net/ipv4/tcp_available_congestion_control)
 current_cc=$(read_value /proc/sys/net/ipv4/tcp_congestion_control)
 if printf '%s\n' " $available_cc " | grep -Eq '[[:space:]]bbr[[:space:]]'; then
 	pass "BBR is supported by the running kernel (available: $available_cc)"
+elif [ -n "$bbr_module_path" ]; then
+	warn "BBR module exists but is not loaded (available: ${available_cc:-unknown})"
 else
 	fail "BBR is not listed by the running kernel (available: ${available_cc:-unknown})"
 fi
@@ -83,8 +103,10 @@ esac
 
 if [ -d /sys/module/tcp_bbr ] || grep -Eq '(^|[[:space:]])tcp_bbr([[:space:]]|$)' /proc/modules 2>/dev/null; then
 	pass 'tcp_bbr module is loaded or built into the kernel'
+elif [ -n "$bbr_module_path" ]; then
+	info 'tcp_bbr module is available on disk but is not loaded; modprobe tcp_bbr can load it'
 else
-	info 'tcp_bbr is not currently shown as a loaded module; it may be built in or loadable on demand'
+	info 'tcp_bbr is not currently shown as a loaded module'
 fi
 
 if command -v tc >/dev/null 2>&1; then

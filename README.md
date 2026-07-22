@@ -34,3 +34,11 @@ cat /var/lib/aliyun-alpine-deploy/status
 cat /var/lib/aliyun-alpine-deploy/complete
 cat /var/log/aliyun-alpine-postboot.log
 ```
+
+For a complete read-only verification after the first login, run:
+
+```sh
+wget -qO alpine-aliyun-verify.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-aliyun-verify.sh && chmod 700 alpine-aliyun-verify.sh && ./alpine-aliyun-verify.sh
+```
+
+The verifier checks the installed disk, Alpine release, reboot/post-boot state, DNS and DHCP persistence, Aliyun repositories, installed packages, SSH/root login, port 22, routing, DNS resolution, NTP, and root filesystem usage. It is read-only. The final `Failed: 0` result means all required checks passed; warnings are informational.

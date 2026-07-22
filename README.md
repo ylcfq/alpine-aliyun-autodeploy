@@ -62,3 +62,12 @@ wget -qO xray-vless-reality-apple.sh https://raw.githubusercontent.com/ylcfq/alp
 ```
 
 The default REALITY target and SNI are `www.apple.com`; they can be overridden without editing the script, for example with `TARGET=example.com:443 SNI=example.com ./xray-vless-reality-apple.sh`. The client URI and generated credentials are saved only in `/root/xray-client.txt` with mode `600`; do not paste that file or a screenshot of it into public chats. Open only TCP `22` and `443` in the ECS security group. Do not run the script a second time unless you intentionally want new credentials; it refuses to overwrite a running Xray service and backs up a stopped configuration before replacing it.
+
+To diagnose why this Windows machine behaves differently when the local proxy is enabled, use the read-only PowerShell diagnostic:
+
+```powershell
+Invoke-WebRequest -UseBasicParsing -Uri https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/diagnose-windows-proxy-path.ps1 -OutFile .\diagnose-windows-proxy-path.ps1
+powershell -ExecutionPolicy Bypass -File .\diagnose-windows-proxy-path.ps1 -Label off -OutputPath .\ssh-off.txt
+```
+
+Run the second command once with the proxy disabled (`-Label off`) and once with it enabled (`-Label on -OutputPath .\ssh-on.txt`). The diagnostic does not change proxy settings; it records Windows proxy modes, common proxy processes/listeners, routes, and raw TCP/SSH banner results.

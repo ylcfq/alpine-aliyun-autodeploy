@@ -1,0 +1,36 @@
+# Alpine Aliyun Autodeploy
+
+Fully unattended Alpine 3.23 installation for an Aliyun ECS rescue environment.
+
+WARNING: This script permanently erases `/dev/vda` without an interactive confirmation. Run it only from the Alpine 3.23 virt ISO rescue system when `/dev/vda` is the intended system disk.
+
+The script automatically:
+
+- finds the current Aliyun Alpine mirror URL;
+- installs Alpine in `sys` mode to `/dev/vda`;
+- generates and applies a random 48-character root password;
+- reboots before any configuration of the installed system;
+- verifies the new boot and root disk after reboot;
+- persists DNS `1.1.1.1` and `8.8.8.8` with a blank domain;
+- configures Aliyun `v3.23/main` and `v3.23/community` repositories;
+- installs `curl` and `vim` and enables SSH root password login.
+
+Run from the Alpine rescue shell:
+
+```sh
+wget -qO alpine-aliyun-autodeploy.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/alpine-aliyun-autodeploy.sh && chmod 700 alpine-aliyun-autodeploy.sh && ./alpine-aliyun-autodeploy.sh
+```
+
+The rescue session disconnects during the mandatory reboot. After reconnecting as root, read the generated password with:
+
+```sh
+cat /var/lib/aliyun-alpine-deploy/root-password
+```
+
+Completion checks:
+
+```sh
+cat /var/lib/aliyun-alpine-deploy/status
+cat /var/lib/aliyun-alpine-deploy/complete
+cat /var/log/aliyun-alpine-postboot.log
+```

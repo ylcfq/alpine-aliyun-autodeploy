@@ -54,3 +54,11 @@ wget -qO alpine-bbr-fq-enable.sh https://raw.githubusercontent.com/ylcfq/alpine-
 ```
 
 This installs `iproute2` if `tc` is missing, loads `tcp_bbr`, writes `/etc/sysctl.d/99-bbr-fq.conf`, persists the module in `/etc/modules`, and applies `fq` to current non-loopback interfaces. It does not reboot automatically. Keep the VNC/console session available while applying the qdisc, then run the read-only check again.
+
+For the VLESS REALITY configuration used by the previous node, Xray must already be installed at `/usr/local/bin/xray`. The configuration script generates fresh credentials on the server, detects the current public IPv4 address, backs up any existing stopped configuration, and creates an OpenRC service. Run it once on a new server:
+
+```sh
+wget -qO xray-vless-reality-apple.sh https://raw.githubusercontent.com/ylcfq/alpine-aliyun-autodeploy/main/xray-vless-reality-apple.sh && chmod 700 xray-vless-reality-apple.sh && ./xray-vless-reality-apple.sh
+```
+
+The default REALITY target and SNI are `www.apple.com`; they can be overridden without editing the script, for example with `TARGET=example.com:443 SNI=example.com ./xray-vless-reality-apple.sh`. The client URI and generated credentials are saved only in `/root/xray-client.txt` with mode `600`; do not paste that file or a screenshot of it into public chats. Open only TCP `22` and `443` in the ECS security group. Do not run the script a second time unless you intentionally want new credentials; it refuses to overwrite a running Xray service and backs up a stopped configuration before replacing it.
